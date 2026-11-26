@@ -1,0 +1,15 @@
+{
+  ".url": {
+    "quick-icons.Application": {
+      "title": "快捷图标",
+      "icon": "images/quick_icons_dpanel_{0}.png",
+      "type": "iframe",
+      "microApp": true,
+      "url": "/app/quick-icons/",
+      "gatewayPrefix": "/app/quick-icons",
+      "gatewaySocket": "app.sock",
+      "allUsers": false,
+      "control": {"accessPerm": "readonly"}
+    }
+  }
+}

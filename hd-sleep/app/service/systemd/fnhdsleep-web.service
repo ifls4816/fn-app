@@ -1,0 +1,9 @@
+[Unit]
+Description=fnOS disk sleep app gateway
+BindsTo=fnhdsleep-ui.service
+After=fnhdsleep-ui.service
+PartOf=fnhdsleep-web.socket
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --exit-idle-time=15s /run/fnhdsleep/ui.sock

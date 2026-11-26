@@ -1,0 +1,13 @@
+appname               = quick-icons
+version               = 0.6.1
+display_name          = 快捷图标
+desc                  = 管理常用快捷方式并同步到飞牛桌面
+platform              = x86
+source                = thirdparty
+maintainer            = Local development
+distributor           = Local development
+os_min_version        = 1.2.0
+micro_app             = true
+install_type          = root
+desktop_uidir         = ui
+desktop_applaunchname = quick-icons.Application

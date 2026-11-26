@@ -1,0 +1,12 @@
+#!/bin/bash
+# 卸载前停止服务并恢复飞牛设置。
+
+set -u
+
+CMD_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+if [ -n "$CMD_DIR" ] && [ -x "${CMD_DIR}/main" ]; then
+  bash "${CMD_DIR}/main" stop || exit $?
+fi
+
+rm -rf /run/fnhdsleep 2>/dev/null || true
+exit 0

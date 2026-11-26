@@ -1,0 +1,40 @@
+#!/bin/sh
+set -eu
+
+service="$TRIM_APPDEST/server.py"
+socket="$TRIM_APPDEST/app.sock"
+pidfile="$TRIM_PKGVAR/server.pid"
+favorites="$TRIM_PKGVAR/favorites.json"
+python="$(readlink -f /usr/bin/python3)"
+
+service_running() {
+    test -S "$socket" &&
+        /usr/sbin/start-stop-daemon --status --pidfile "$pidfile" --exec "$python"
+}
+
+case "${1:-}" in
+    start)
+        if service_running; then exit 0; fi
+        rm -f "$socket" "$pidfile"
+        /usr/sbin/start-stop-daemon --start --background --make-pidfile \
+            --pidfile "$pidfile" --startas "$python" -- \
+            -E -s "$service" "$socket" "$favorites"
+        for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if service_running; then exit 0; fi
+            sleep 0.2
+        done
+        echo 'Quick Icons service failed to start' >&2
+        exit 1
+        ;;
+    stop)
+        /usr/sbin/start-stop-daemon --stop --oknodo --retry TERM/4 \
+            --pidfile "$pidfile" --exec "$python"
+        rm -f "$socket" "$pidfile"
+        ;;
+    status)
+        service_running || exit 3
+        ;;
+    *)
+        exit 1
+        ;;
+esac

@@ -1,0 +1,29 @@
+#!/bin/bash
+# 升级前备份配置和当前 disk_idle，每类只保留最近 3 份。
+
+set -u
+
+CONF_DIR="${TRIM_PKGETC:-/var/apps/fnhdsleep/etc}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+KEEP=3
+
+mkdir -p "$CONF_DIR" 2>/dev/null || true
+
+if [ -f "${CONF_DIR}/config.json" ]; then
+  cp -f "${CONF_DIR}/config.json" "${CONF_DIR}/config.json.bak-${STAMP}" 2>/dev/null || true
+fi
+if [ -r /usr/trim/etc/disk_idle ]; then
+  cp -f /usr/trim/etc/disk_idle "${CONF_DIR}/disk_idle.bak-${STAMP}" 2>/dev/null || true
+fi
+
+# 时间戳定长，按文件名排序即按时间排序；删掉最新 KEEP 份以外的旧备份。
+for prefix in config.json.bak- disk_idle.bak-; do
+  backups=("${CONF_DIR}/${prefix}"*)
+  [ -e "${backups[0]}" ] || continue
+  count=${#backups[@]}
+  for ((i = 0; i < count - KEEP; i++)); do
+    rm -f -- "${backups[i]}"
+  done
+done
+
+exit 0

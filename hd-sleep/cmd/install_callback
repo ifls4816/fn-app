@@ -1,0 +1,22 @@
+#!/bin/bash
+# 安装后初始化：创建默认配置（计划默认关闭），并由 --init-config 备份原始 disk_idle。
+
+set -u
+
+APP_ROOT="${TRIM_APPDEST:-/var/apps/fnhdsleep/target}"
+CONF_DIR="${TRIM_PKGETC:-/var/apps/fnhdsleep/etc}"
+BUN_BIN="/var/apps/bunjs/target/bin/bun"
+SERVICE="${APP_ROOT}/service/server.js"
+LOG="${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+
+fail() {
+  echo "$1" > "$LOG"
+  exit 1
+}
+
+mkdir -p "$CONF_DIR" || fail "无法创建配置目录 ${CONF_DIR}"
+chmod 700 "$CONF_DIR" 2>/dev/null || true
+
+output=$("$BUN_BIN" --smol "$SERVICE" --init-config 2>&1) || fail "初始化配置失败${output:+：$output}"
+
+exit 0

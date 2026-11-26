@@ -1,0 +1,88 @@
+#!/bin/bash
+set -u
+
+APP_ROOT="${TRIM_APPDEST:-/var/apps/fnhdsleep/target}"
+CONF_DIR="${TRIM_PKGETC:-/var/apps/fnhdsleep/etc}"
+BUN_BIN=/var/apps/bunjs/target/bin/bun
+RUN_DIR=/run/fnhdsleep
+UNIT_DIR=/run/systemd/system
+SOCKET=fnhdsleep-web.socket
+TIMER=fnhdsleep-plan.timer
+UNITS=("$SOCKET" fnhdsleep-web.service fnhdsleep-ui.service fnhdsleep-plan.service)
+TEMP_LOG="${TRIM_TEMP_LOGFILE:-/dev/stderr}"
+
+fail() {
+  printf '%s\n' "$1" > "$TEMP_LOG"
+  exit 1
+}
+
+stop_units() {
+  local present=() unit
+  for unit in "$@"; do
+    if [ -f "$UNIT_DIR/$unit" ]; then present+=("$unit"); fi
+  done
+  [ "${#present[@]}" -eq 0 ] || systemctl stop "${present[@]}"
+}
+
+stop_services() {
+  stop_units "$SOCKET" fnhdsleep-web.service fnhdsleep-ui.service &&
+    stop_units "$TIMER" fnhdsleep-plan.service
+}
+
+remove_units() {
+  local paths=() unit
+  for unit in "$TIMER" "${UNITS[@]}"; do
+    if [ -f "$UNIT_DIR/$unit" ]; then paths+=("$UNIT_DIR/$unit"); fi
+  done
+  if [ "${#paths[@]}" -gt 0 ]; then
+    rm -f -- "${paths[@]}" && systemctl daemon-reload
+  fi
+}
+
+start_app() {
+  local output unit
+  [ -r /usr/trim/etc/disk_idle ] || fail '无法读取飞牛硬盘休眠设置'
+  [ -x "$BUN_BIN" ] || fail '找不到 Bun 运行时，请检查应用依赖 bunjs'
+  [ -x /usr/lib/systemd/systemd-socket-proxyd ] && [ -x /usr/bin/flock ] && [ -d "$UNIT_DIR" ] ||
+    fail '当前系统缺少按需启动所需的 systemd 或 flock'
+
+  install -d -m 700 "$RUN_DIR" "$CONF_DIR" || fail '无法创建应用目录'
+  ln -sfnT "$APP_ROOT" "$RUN_DIR/app" && ln -sfnT "$CONF_DIR" "$RUN_DIR/etc" &&
+    ln -sfnT "$(dirname "$APP_ROOT")/manifest" "$RUN_DIR/manifest" || fail '无法关联应用目录'
+  for unit in "${UNITS[@]}"; do
+    install -m 644 "$APP_ROOT/service/systemd/$unit" "$UNIT_DIR/$unit" || fail '无法安装系统服务'
+  done
+  # --start 会写入计划定时器并执行一次 daemon-reload，上面装好的服务单元随这一次一起加载，
+  # 所以这里不再单独 daemon-reload，也必须先于启动网关入口执行。
+  if ! output=$(bash "$APP_ROOT/service/systemd/run" --start 2>&1); then
+    stop_services && remove_units
+    fail "无法启动休眠计划${output:+：$output}"
+  fi
+
+  if ! systemctl start "$SOCKET"; then
+    stop_services && remove_units
+    fail '无法启动飞牛应用网关入口'
+  fi
+}
+
+stop_app() {
+  local output
+  stop_services || fail '无法停止休眠计划和应用网关'
+  if [ -f "$CONF_DIR/config.json" ]; then
+    install -d -m 700 "$RUN_DIR" || fail '无法创建应用运行目录'
+    output=$(TRIM_APPDEST="$APP_ROOT" TRIM_PKGETC="$CONF_DIR" /usr/bin/flock -x -w 15 -F "$RUN_DIR/settings.lock" \
+      "$BUN_BIN" --smol "$APP_ROOT/service/server.js" --restore 2>&1) || fail "恢复飞牛设置失败${output:+：$output}"
+  fi
+  remove_units || fail '无法清理休眠计划的系统服务'
+  rm -f -- "$RUN_DIR/state.json" "$RUN_DIR/ui.sock" "$RUN_DIR/app" "$RUN_DIR/etc" "$RUN_DIR/manifest"
+}
+
+case "${1:-}" in
+  start) start_app ;;
+  stop) stop_app ;;
+  status)
+    if systemctl is-active --quiet "$SOCKET" && [ -S "$APP_ROOT/app.sock" ]; then exit 0; fi
+    exit 3
+    ;;
+  *) fail "Usage: $0 {start|stop|status}" ;;
+esac

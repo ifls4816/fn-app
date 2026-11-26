@@ -1,0 +1,12 @@
+[Unit]
+Description=fnOS disk sleep app interface
+StopWhenUnneeded=yes
+
+[Service]
+Type=exec
+ExecStartPre=/bin/rm -f /run/fnhdsleep/ui.sock
+ExecStart=/bin/bash /run/fnhdsleep/app/service/systemd/run --serve
+ExecStartPost=/bin/bash /run/fnhdsleep/app/service/systemd/run --wait-ui
+TimeoutStartSec=10s
+TimeoutStopSec=10s
+StandardOutput=null

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>硬盘休眠</title>
+    <link rel="stylesheet" href="/app/fnhdsleep/style.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <h1>硬盘休眠</h1>
+      </header>
+
+      <main>
+        <div id="banner" class="banner hidden" role="status"></div>
+
+        <div class="dashboard">
+          <section class="card overview" aria-labelledby="status-heading">
+            <div class="section-head">
+              <h2 id="status-heading">计划状态</h2>
+              <span id="state-pill" class="pill"><span class="dot" aria-hidden="true"></span><span id="state-text">读取中…</span></span>
+            </div>
+            <div class="next-action">
+              <span class="muted">下次切换</span>
+              <strong id="next-action">—</strong>
+              <span class="next-time-row muted"><time id="next-time" title="NAS 时间"></time><span class="next-time-zone">（NAS 时间）</span></span>
+            </div>
+            <button id="btn-resume" class="btn btn-accent hidden" type="button">恢复计划</button>
+          </section>
+
+          <section class="card current" aria-labelledby="current-heading">
+            <div class="section-head">
+              <h2 id="current-heading">飞牛当前设置</h2>
+              <button id="btn-refresh-settings" class="btn refresh-button" type="button" aria-label="刷新飞牛当前设置" title="刷新飞牛当前设置"><span aria-hidden="true">↻</span></button>
+            </div>
+            <dl class="value-grid" aria-live="polite">
+              <div><dt>内置硬盘</dt><dd id="current-internal">—</dd></div>
+              <div><dt>外接硬盘</dt><dd id="current-external">—</dd></div>
+            </dl>
+          </section>
+        </div>
+
+        <section class="card schedule" aria-labelledby="schedule-heading">
+          <div class="section-head schedule-head">
+            <h2 id="schedule-heading">每周计划</h2>
+            <label class="master-switch">
+              <span>启用计划</span>
+              <input id="cfg-enabled" type="checkbox" role="switch" disabled />
+              <span class="switch-track" aria-hidden="true"></span>
+            </label>
+          </div>
+          <div class="week-head" aria-hidden="true"><span>星期</span><span>休眠规则</span><span>开始</span><span>结束</span><span></span></div>
+          <div id="weekly-rows" aria-label="每周休眠规则"></div>
+
+          <div class="schedule-foot">
+            <p id="save-state" class="muted" role="status">正在读取计划…</p>
+            <button id="btn-retry-save" class="btn btn-accent hidden" type="button">重试保存</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <template id="weekly-row">
+      <div class="week-row">
+        <span class="day-name"></span>
+        <select class="day-mode">
+          <option value="unmanaged">飞牛管理</option>
+          <option value="allow">时段内允许</option>
+          <option value="prevent">时段内禁止</option>
+        </select>
+        <div class="time-picker">
+          <select class="start-hour"></select><span aria-hidden="true">:</span><select class="start-minute"></select>
+        </div>
+        <div class="time-picker">
+          <select class="end-hour"></select><span aria-hidden="true">:</span><select class="end-minute"></select>
+        </div>
+        <span class="overnight" aria-hidden="true"></span>
+      </div>
+    </template>
+
+    <script src="/app/fnhdsleep/app.js"></script>
+  </body>
+</html>

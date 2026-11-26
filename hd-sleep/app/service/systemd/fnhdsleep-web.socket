@@ -1,0 +1,7 @@
+[Unit]
+Description=fnOS disk sleep app gateway socket
+
+[Socket]
+ListenStream=/run/fnhdsleep/app/app.sock
+SocketMode=0660
+RemoveOnStop=yes

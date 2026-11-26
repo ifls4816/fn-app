@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>快捷图标</title>
+  <link rel="stylesheet" href="/app/quick-icons/panel.css">
+  <script src="/app/quick-icons/launch-options.js" defer></script>
+  <script src="/app/quick-icons/panel.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <div>
+        <h1>常用快捷方式</h1>
+        <p id="entry-kind"></p>
+      </div>
+      <div class="actions toolbar">
+        <button type="button" id="sync-desktop">同步图标</button>
+        <button type="button" id="add" class="primary"><span aria-hidden="true">＋</span>添加</button>
+      </div>
+    </header>
+    <p id="message" class="panel-toast" role="status" hidden></p>
+    <section id="shortcut-area" aria-label="常用快捷方式">
+      <ul id="favorites" class="shortcut-grid" aria-label="常用快捷方式" hidden></ul>
+      <details id="unavailable" class="unavailable" hidden>
+        <summary>
+          <span>未配置反代地址</span>
+          <span id="unavailable-count"></span>
+        </summary>
+        <ul id="unavailable-items" class="shortcut-grid" aria-label="未配置反代地址"></ul>
+      </details>
+      <div id="empty" class="empty" hidden>
+        <strong>还没有快捷方式</strong>
+        <p>从「添加」选择 Docker Compose 项目，或保存一个常用地址。</p>
+      </div>
+    </section>
+    <template id="favorite-row">
+      <li class="favorite-row">
+        <div class="container">
+          <span class="container-icon" aria-hidden="true"><span></span><img width="48" height="48" alt="" hidden></span>
+          <div class="container-info">
+            <strong></strong>
+            <span class="address"></span>
+          </div>
+          <details class="item-menu">
+            <summary>⋯</summary>
+            <div class="item-menu-panel">
+              <button class="stop-all" type="button" hidden>停止全部容器</button>
+              <button class="edit" type="button">编辑设置</button>
+              <button class="remove" type="button">删除快捷方式</button>
+            </div>
+          </details>
+        </div>
+        <div class="card-footer">
+          <span class="state"></span>
+          <div class="actions card-actions">
+            <button class="power" type="button"></button>
+            <a class="open control" target="_blank" rel="noopener noreferrer">打开</a>
+            <button class="open-window" type="button">打开</button>
+            <button class="open-disabled" type="button" disabled>打开</button>
+          </div>
+        </div>
+      </li>
+    </template>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div class="form">
+      <h2 id="editor-title">添加快捷方式</h2>
+      <div id="kind-field">
+        <label for="kind">类型</label>
+        <select id="kind">
+          <option value="docker">Docker Compose 项目</option>
+          <option value="link">自定义快捷方式</option>
+        </select>
+      </div>
+      <div id="container-field">
+        <label for="project">Compose 项目</label>
+        <select id="project" aria-describedby="project-note"></select>
+        <p class="field-note" id="project-note">启动、停止时按 depends_on 顺序处理项目里的全部容器。</p>
+      </div>
+      <div id="name-field" hidden>
+        <label for="custom-name">名称</label>
+        <input id="custom-name" type="text" maxlength="64" placeholder="例如 路由器管理">
+      </div>
+      <div id="alias-field">
+        <label for="alias">显示别名 <span>选填</span></label>
+        <input id="alias" type="text" maxlength="64" placeholder="留空使用项目名">
+      </div>
+      <div>
+        <label for="icon-file">自定义图标 <span>选填</span></label>
+        <div class="icon-field">
+          <div class="container-icon" aria-hidden="true">
+            <span id="icon-placeholder">◇</span><img id="icon-preview" width="40" height="40" alt="" hidden>
+          </div>
+          <input id="icon-file" type="file" accept="image/png,image/jpeg,image/webp">
+          <button id="clear-icon" type="button" hidden>移除图标</button>
+        </div>
+      </div>
+      <div>
+        <label for="lan-url">局域网地址 <span>选填</span></label>
+        <input type="text" inputmode="url" id="lan-url" placeholder="http://192.168.10.130:8080">
+      </div>
+      <div>
+        <label for="proxy-url">反代地址 <span>选填</span></label>
+        <input type="text" inputmode="url" id="proxy-url" placeholder="https://service.example.com/">
+        <p class="field-note">飞牛站内路径（如 /cgi/ThirdParty/…）可填写一次，两种入口共用。</p>
+      </div>
+      <div>
+        <label for="open-mode">打开方式</label>
+        <select id="open-mode" aria-describedby="open-mode-note">
+          <option value="tab">浏览器新标签页</option>
+          <option value="window">窗口模式</option>
+        </select>
+        <p class="field-note" id="open-mode-note">窗口模式适合可嵌入的 NAS 内网页和应用中心 CGI 页面。</p>
+      </div>
+      <div>
+        <label for="weight">排序权重</label>
+        <input type="number" id="weight" step="1" required value="0" aria-describedby="weight-note">
+        <p id="weight-note">数字越大越靠前。同权重按添加顺序排列。</p>
+      </div>
+      <label class="checkbox" for="desktop">
+        <input id="desktop" type="checkbox">
+        放到飞牛桌面
+      </label>
+      <p id="editor-error" role="alert" hidden></p>
+      <div class="actions dialog-actions">
+        <button type="button" id="cancel">取消</button>
+        <button type="button" id="save" class="primary">添加</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>

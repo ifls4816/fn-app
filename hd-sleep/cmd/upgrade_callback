@@ -1,0 +1,19 @@
+#!/bin/bash
+# 升级后确保配置存在并补齐默认字段；不覆盖已有配置。
+
+set -u
+
+APP_ROOT="${TRIM_APPDEST:-/var/apps/fnhdsleep/target}"
+CONF_DIR="${TRIM_PKGETC:-/var/apps/fnhdsleep/etc}"
+BUN_BIN="/var/apps/bunjs/target/bin/bun"
+SERVICE="${APP_ROOT}/service/server.js"
+
+mkdir -p "$CONF_DIR" 2>/dev/null || true
+
+if [ -x "$BUN_BIN" ] && [ -f "$SERVICE" ]; then
+  "$BUN_BIN" --smol "$SERVICE" --init-config >/dev/null 2>&1 || true
+fi
+
+rm -f -- /run/fnhdsleep/app.log "${CONF_DIR}/install.log" "${CONF_DIR}/upgrade.log" 2>/dev/null || true
+
+exit 0

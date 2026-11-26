@@ -1,0 +1,11 @@
+[Unit]
+Description=Apply scheduled fnOS disk sleep settings
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /run/fnhdsleep/app/service/systemd/run --scheduled
+TimeoutStartSec=30s
+Restart=on-failure
+RestartSec=60s
+StandardOutput=null

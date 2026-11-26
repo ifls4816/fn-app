@@ -1,0 +1,7 @@
+#!/bin/bash
+# 卸载后清理运行时目录；配置目录由应用中心按策略处理。
+
+set -u
+
+rm -rf /run/fnhdsleep 2>/dev/null || true
+exit 0

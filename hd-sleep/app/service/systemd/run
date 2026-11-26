@@ -1,0 +1,23 @@
+#!/bin/bash
+set -eu
+
+if [ "${1:-}" = --wait-ui ]; then
+  for ((i=0; i<160; i++)); do
+    if [ -S /run/fnhdsleep/ui.sock ]; then exit 0; fi
+    sleep 0.05
+  done
+  exit 1
+fi
+
+export TRIM_APPDEST=/run/fnhdsleep/app
+export TRIM_PKGETC=/run/fnhdsleep/etc
+export FNHDSLEEP_RUNTIME_DIR=/run/fnhdsleep
+export FNHDSLEEP_SOCKET=/run/fnhdsleep/ui.sock
+BUN_BIN=/var/apps/bunjs/target/bin/bun
+SERVICE="${TRIM_APPDEST}/service/server.js"
+
+# --smol：Bun 以更低内存运行（更频繁回收），本应用每个进程都很短，不在意这点 GC 开销。
+if [ "${1:-}" = --serve ]; then
+  exec "$BUN_BIN" --smol "$SERVICE"
+fi
+exec /usr/bin/flock -x -w 15 -F /run/fnhdsleep/settings.lock "$BUN_BIN" --smol "$SERVICE" "$@"
