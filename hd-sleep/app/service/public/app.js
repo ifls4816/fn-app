@@ -14,6 +14,7 @@
   let saving = false;
   let resuming = false;
   let refreshing = false;
+  let diagnosticsBusy = false;
   let mustDisable = false;
   let saveTimer;
   let statusRequest = 0;
@@ -291,6 +292,101 @@
       button.disabled = false;
     }
   }
+
+  const diagnosticReasons = {
+    startup: '启动检查', boundary: '计划切换', config: '保存计划',
+    'manual-apply': '手动执行', pause: '暂停计划', resume: '恢复计划', stop: '停止应用',
+  };
+  const diagnosticOutcomes = {
+    verified: '写入并校验成功', unchanged: '设置已符合计划', skipped: '未写入', error: '执行失败',
+  };
+  const diagnosticStates = {
+    DAY: '关闭休眠', NIGHT: '开启休眠', UNMANAGED: '恢复飞牛管理',
+    DISABLED: '已停用', PAUSED: '已暂停', UNCONFIGURED: '未配置',
+  };
+
+  function diagnosticSettings(value) {
+    return `内置 ${minutes(value.internal)} / 外接 ${minutes(value.external)}`;
+  }
+
+  function diagnosticRow(event) {
+    const row = document.createElement('li');
+    const time = document.createElement('time');
+    time.textContent = event.time.slice(11);
+    time.dateTime = event.time.replace(' ', 'T');
+    const content = document.createElement('div');
+    const title = document.createElement('strong');
+    content.appendChild(title);
+    if (event.kind === 'disk') {
+      title.textContent = `${event.disk} ${event.action === 'DiskSpindown' ? '进入休眠' : '唤醒'}（飞牛记录）`;
+    } else {
+      const state = diagnosticStates[event.state];
+      title.textContent = [diagnosticReasons[event.reason] || '计划执行', state, diagnosticOutcomes[event.outcome]].filter(Boolean).join(' · ');
+      const detail = document.createElement('p');
+      detail.textContent = [
+        event.before && `执行前 ${diagnosticSettings(event.before)}`,
+        event.outcome === 'error' && event.target && `目标 ${diagnosticSettings(event.target)}`,
+        event.after && `${event.outcome === 'verified' ? '读回' : '当前'} ${diagnosticSettings(event.after)}`,
+        event.errorCode,
+        event.detail,
+      ].filter(Boolean).join(' · ');
+      if (detail.textContent) content.appendChild(detail);
+    }
+    row.append(time, content);
+    return row;
+  }
+
+  async function loadDiagnostics(clear = false) {
+    if (diagnosticsBusy) return;
+    diagnosticsBusy = true;
+    const day = $('diagnostics-day');
+    const status = $('diagnostics-status');
+    const list = $('diagnostics-events');
+    const controls = [day, $('diagnostics-reload'), $('diagnostics-clear')];
+    for (const control of controls) control.disabled = true;
+    status.classList.remove('error');
+    status.textContent = clear ? '正在清除…' : '正在读取…';
+    let cleared = false;
+    try {
+      if (clear) {
+        await api('/api/diagnostics', 'DELETE');
+        cleared = true;
+        day.value = '0';
+        list.replaceChildren();
+      }
+      const data = await api(`/api/diagnostics?day=${day.value}`);
+      const summary = data.events.length ? `${data.events.length} 条记录` : '暂无记录';
+      status.textContent = [cleared && '已清除日志', `${data.date}（NAS 时间）`, summary,
+        data.journalUnavailable && '飞牛系统日志暂不可读', data.limited && '仅显示最近的记录'].filter(Boolean).join(' · ');
+      list.replaceChildren(...data.events.map(diagnosticRow));
+    } catch (error) {
+      status.classList.add('error');
+      status.textContent = `${cleared ? '已清除日志。' : ''}${clear && !cleared ? '清除' : '读取'}失败：${error.message}`;
+    } finally {
+      diagnosticsBusy = false;
+      for (const control of controls) control.disabled = false;
+    }
+  }
+
+  $('btn-diagnostics').addEventListener('click', () => {
+    $('diagnostics-confirm').hidden = true;
+    $('diagnostics').showModal();
+    loadDiagnostics();
+  });
+  $('diagnostics-day').addEventListener('change', () => loadDiagnostics());
+  $('diagnostics-reload').addEventListener('click', () => loadDiagnostics());
+  $('diagnostics-clear').addEventListener('click', () => {
+    $('diagnostics-confirm').hidden = false;
+    $('diagnostics-cancel').focus();
+  });
+  $('diagnostics-cancel').addEventListener('click', () => {
+    $('diagnostics-confirm').hidden = true;
+    $('diagnostics-clear').focus();
+  });
+  $('diagnostics-delete').addEventListener('click', () => {
+    $('diagnostics-confirm').hidden = true;
+    loadDiagnostics(true);
+  });
 
   $('btn-resume').addEventListener('click', resumePlan);
   $('btn-refresh-settings').addEventListener('click', () => loadStatus({ refresh: true }));

@@ -95,3 +95,18 @@ test('API handlers await asynchronous controller results and errors', async (t) 
   const noCsrf = await fetch('/api/config', { method: 'PUT', headers: { ...admin, 'Content-Type': 'application/json' }, body: '{}' });
   assert.equal(noCsrf.status, 403);
 });
+
+test('diagnostics are an admin-only dated view with a CSRF-protected clear action', async (t) => {
+  let cleared = false;
+  const fetch = await serve(t, {
+    getDiagnostics: async (day) => ({ day, cleared }),
+    clearDiagnostics: async () => ({ cleared: (cleared = true) }),
+  });
+  const route = '/app/fnhdsleep/api/diagnostics';
+  assert.equal((await fetch(route)).status, 403);
+  assert.equal((await fetch(`${route}?day=7`, { headers: admin })).status, 400);
+  assert.deepEqual(JSON.parse((await fetch(`${route}?day=6`, { headers: admin })).body).data, { day: 6, cleared: false });
+  assert.equal((await fetch(route, { method: 'DELETE', headers: admin })).status, 415);
+  assert.equal((await fetch(route, { method: 'DELETE', headers: write })).status, 200);
+  assert.deepEqual(JSON.parse((await fetch(route, { headers: admin })).body).data, { day: 0, cleared: true });
+});

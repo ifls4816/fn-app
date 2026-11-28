@@ -9,6 +9,7 @@ const { Controller, stateLabel } = require('./lib/controller');
 
 // 按需加载：页面服务进程用不到 systemd 定时器，加锁子进程和定时任务用不到 HTTP 服务。
 const systemTimer = () => require('./lib/system-timer');
+const diagnostics = () => new (require('./lib/diagnostics').Diagnostics)(path.join(CONF_DIR, 'diagnostics'));
 
 const APP_ROOT = process.env.TRIM_APPDEST || path.resolve(__dirname, '..');
 const SERVICE_DIR = __dirname;
@@ -97,12 +98,26 @@ function restoreOnStop() {
     return 0;
   }
   try {
-    restoreSettings(config, settingsStore, settingsStore.read(), 'cli');
+    const before = settingsStore.read();
+    const result = restoreSettings(config, settingsStore, before, 'cli');
+    diagnostics().append({
+      reason: 'stop', state: 'UNMANAGED', outcome: result?.changed ? 'verified' : 'skipped',
+      before: { internal: before.internal, external: before.external },
+      after: result ? { internal: result.after.internal, external: result.after.external } : null,
+    });
     return 0;
   } catch (error) {
+    recordDiagnosticError('stop', error);
     console.error(`恢复失败: ${error.message}`);
     return 1;
   }
+}
+
+function recordDiagnosticError(reason, error) {
+  diagnostics().append({
+    reason, state: 'ERROR', outcome: 'error', errorCode: error.code,
+    detail: String(error.message || error).slice(0, 256),
+  });
 }
 
 function readState() {
@@ -135,6 +150,7 @@ function makeController(previous) {
     runtimeVersion: RUNTIME_VERSION,
     lastPhase: previous.lastPhase,
     onScheduleChange: RUNTIME_DIR ? (config) => systemTimer().syncTimer(config) : undefined,
+    onDiagnostic: (event) => diagnostics().append(event),
   });
 }
 
@@ -145,6 +161,10 @@ function overlayFailure(status, previous) {
 }
 
 function performRequest(method, argument) {
+  if (method === 'clearDiagnostics') {
+    diagnostics().clear();
+    return { cleared: true };
+  }
   const previous = readState();
   const controller = makeController(previous);
   switch (method) {
@@ -157,7 +177,14 @@ function performRequest(method, argument) {
     case 'updateConfig':
     case 'applyNow':
     case 'setPaused': {
-      const status = controller[method](argument);
+      let status;
+      try {
+        status = controller[method](argument);
+      } catch (error) {
+        const reason = method === 'setPaused' ? (argument ? 'pause' : 'resume') : 'config';
+        recordDiagnosticError(reason, error);
+        throw error;
+      }
       saveState(controller, previous);
       if (RUNTIME_DIR && status.state === 'ERROR' &&
           (status.config.enabled ? !status.config.paused : controller.config.disabledSettingId)) {
@@ -224,6 +251,8 @@ async function serve() {
     refreshSettings: () => request('refreshSettings'),
     applyNow: () => request('applyNow'),
     setPaused: (paused) => request('setPaused', paused),
+    getDiagnostics: (day) => diagnostics().list(day),
+    clearDiagnostics: () => request('clearDiagnostics'),
   };
   const handler = createHandler({
     controller,

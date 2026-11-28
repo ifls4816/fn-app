@@ -399,9 +399,10 @@ document.addEventListener("keydown", event => {
 addButton.addEventListener("click", () => showEditor());
 
 syncButton.addEventListener("click", async () => {
-  show(message, "已请求同步图标，稍后可刷新飞牛桌面查看。");
   if (syncingDesktop) return;
   syncingDesktop = true;
+  syncButton.disabled = true;
+  show(message, "正在同步桌面图标…");
   const previous = items;
   try {
     const updated = await request("/desktop", {method: "POST"});
@@ -409,10 +410,12 @@ syncButton.addEventListener("click", async () => {
       items = updated;
       render();
     }
+    show(message, "已同步图标，刷新飞牛桌面后查看。");
   } catch (error) {
-    console.warn("桌面图标同步请求返回错误", error);
+    show(message, `桌面图标同步失败：${error.message}`, true);
   } finally {
     syncingDesktop = false;
+    syncButton.disabled = false;
   }
 });
 

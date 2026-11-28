@@ -117,6 +117,53 @@ button:disabled, select:disabled, input:disabled { cursor: default; }
 .pill-paused, .pill-unconfigured, .banner.warn { color: var(--amber); background: var(--amber-bg); }
 .pill-error, .banner.error, .schedule-foot .error { color: var(--red); background: var(--red-bg); }
 .banner { margin-bottom: 8px; border-radius: 8px; padding: 6px 9px; }
+#diagnostics {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+#diagnostics[open] { display: flex; flex-direction: column; }
+#diagnostics > :not(#diagnostics-events) { flex: none; }
+#diagnostics::backdrop { background: #0007; }
+.diagnostics-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+  font: 24px/1 system-ui, sans-serif;
+}
+.diagnostics-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.diagnostics-actions { display: flex; gap: 8px; margin-inline-start: auto; }
+#diagnostics-day { padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+#diagnostics-clear { color: var(--red); }
+.diagnostics-confirm:not([hidden]) { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.diagnostics-confirm p { flex: 1 1 230px; }
+#diagnostics-status.error { color: var(--red); }
+#diagnostics-events {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+#diagnostics-events:focus-visible { outline-offset: -2px; }
+#diagnostics-events li {
+  display: grid;
+  grid-template-columns: minmax(0, 85px) minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#diagnostics-events time { color: var(--muted); font-variant-numeric: tabular-nums; }
+#diagnostics-events p { color: var(--muted); font-size: 13px; }
 .value-grid { display: grid; grid-template-columns: 1fr 1fr; margin: 5px 0 0; gap: 8px; }
 .value-grid > div { padding: 5px 8px; background: var(--panel); border-radius: 7px; }
 .value-grid dt { color: var(--muted); font-size: 12px; }

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { SettingsError } = require('./settings');
 const { ConfigError } = require('./config');
+const { DAYS } = require('./diagnostics');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -179,6 +180,18 @@ function createHandler(options) {
     }
     if (pathname === '/api/resume' && req.method === 'POST') {
       sendOk(res, await controller.setPaused(false));
+      return;
+    }
+    if (pathname === '/api/diagnostics' && req.method === 'GET') {
+      const day = url.searchParams.get('day') ?? '0';
+      if (!/^\d$/.test(day) || Number(day) >= DAYS) {
+        throw new ApiError(400, 'E_DIAGNOSTIC_DAY', '只能查询最近 7 天的日志');
+      }
+      sendOk(res, await controller.getDiagnostics(Number(day)));
+      return;
+    }
+    if (pathname === '/api/diagnostics' && req.method === 'DELETE') {
+      sendOk(res, await controller.clearDiagnostics());
       return;
     }
     throw new ApiError(404, 'E_NOT_FOUND', `未知接口: ${pathname}`);

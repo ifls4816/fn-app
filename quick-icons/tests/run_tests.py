@@ -14,6 +14,7 @@ import shutil
 import socket
 import socketserver
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -358,8 +359,21 @@ check(len(processes) == 1 and "trim_app_center.service" in processes[0], "publis
 check(sorted(p.name for p in images.iterdir()) == [f"shortcut-{M}-{m_rev}_256.png", f"shortcut-{M}-{m_rev}_64.png"], "publish: images = current desktop icons, stale ones pruned")
 check(items(body)[M].get("desktopEntry") == desktop.shortcut_name(M), "publish: window entry exposed after sync")
 check(next(row for row in registry_calls[0] if row["entry"] == desktop.shortcut_name(C1))["title"] == "Web", "publish: desktop title is alias or project name")
-call("POST", "/api/desktop")
-check(len(registry_calls) == 1 and len(processes) == 1, "publish again: no-op when unchanged")
+published_rows = registry_calls.pop()
+check(call("POST", "/api/desktop")[0] == 200 and registry_calls == [published_rows] and len(processes) == 2,
+      "publish again: restores missing registrations even with an unchanged marker")
+
+def fail_restart(cmd, **kwargs):
+    raise subprocess.CalledProcessError(1, cmd)
+
+
+run_process = desktop.subprocess.run
+desktop.subprocess.run = fail_restart
+status, _, body = call("POST", "/api/desktop")
+check(status == 503 and "应用中心重启失败" in json.loads(body)["error"],
+      "publish: restart failure is visible in the API")
+desktop.subprocess.run = run_process
+check(call("POST", "/api/desktop")[0] == 200 and len(processes) == 3, "publish: retry restarts the app center")
 
 # Simulated upgrade: app folder images wiped, var dir kept
 for image in images.iterdir():

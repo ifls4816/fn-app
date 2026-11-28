@@ -1,5 +1,5 @@
 appname               = quick-icons
-version               = 0.6.1
+version               = 0.6.2
 display_name          = 快捷图标
 desc                  = 管理常用快捷方式并同步到飞牛桌面
 platform              = x86

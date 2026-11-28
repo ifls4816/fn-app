@@ -171,12 +171,18 @@ WITH owner AS (
 SELECT (SELECT count(*) FROM owner), (SELECT count(*) FROM updated) + (SELECT count(*) FROM added),
        (SELECT count(*) FROM removed);
 """
-    result = subprocess.run(
-        ["/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-XqAt",
-         "-v", "ON_ERROR_STOP=1", "-d", "appcenter"],
-        input=sql, capture_output=True, text=True, encoding="utf-8", timeout=10, check=True,
-    )
-    owner, current, removed = map(int, result.stdout.strip().split("|"))
+    try:
+        result = subprocess.run(
+            ["/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-XqAt",
+             "-v", "ON_ERROR_STOP=1", "-d", "appcenter"],
+            input=sql, capture_output=True, text=True, encoding="utf-8", timeout=10, check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise DesktopError("写入飞牛应用中心的桌面登记失败") from exc
+    try:
+        owner, current, removed = map(int, result.stdout.strip().split("|"))
+    except ValueError as exc:
+        raise DesktopError("飞牛应用中心返回了无法识别的桌面登记结果") from exc
     if owner != 1 or current != len(rows):
         raise DesktopError("无法将桌面入口登记到快捷图标")
     return bool(removed)
@@ -190,19 +196,25 @@ def publish(store):
             favorites = store.load()
             shortcuts = desired_shortcuts(favorites)
             stamp = registration(shortcuts)
-            if store.marker.is_file() and store.marker.read_text() == stamp:
-                return favorites
             rows = service_entries(shortcuts)
-            files = install_icons(shortcuts, store)
+            try:
+                files = install_icons(shortcuts, store)
+            except OSError as exc:
+                raise DesktopError("复制桌面图标文件失败") from exc
 
+        # An explicit sync also repairs registrations lost outside of Quick Icons.
         removed = sync_registry(rows)
-        if rows or removed or store.marker.exists():
-            subprocess.run(
-                ["/usr/bin/systemctl", "restart", "trim_app_center.service"],
-                capture_output=True, timeout=25, check=True,
-            )
-        atomic_write(store.marker, stamp.encode())
+        pending_removal = store.marker.is_file() and store.marker.read_text() != stamp
+        if rows or removed or pending_removal:
+            try:
+                subprocess.run(
+                    ["/usr/bin/systemctl", "restart", "trim_app_center.service"],
+                    capture_output=True, timeout=25, check=True,
+                )
+            except (OSError, subprocess.SubprocessError) as exc:
+                raise DesktopError("桌面入口已登记，但飞牛应用中心重启失败，请重新同步") from exc
         for image in IMAGES.iterdir():
             if image.name not in files and SHORTCUT_ICON.fullmatch(image.name):
                 image.unlink(missing_ok=True)
+        atomic_write(store.marker, stamp.encode())
         return favorites

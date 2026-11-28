@@ -23,21 +23,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SKIP = {".DS_Store", "__pycache__"}
 TEXT_SUFFIXES = {"", ".py", ".js", ".html", ".css", ".json"}
-# 无后缀的是脚本和配置（cmd/*、manifest、ui/config 等），换行必须是 LF。
+# 无后缀的是脚本和配置（cmd/*、manifest、ui/config 等），包内使用 LF。
 LF_ONLY_SUFFIXES = {""}
 NOW = int(time.time())
 
 
 def check_text(path):
-    # Windows 编辑器可能带入 BOM / CRLF，脚本首行会因此执行失败。
+    # 脚本的首行不能带 BOM。
     suffix = path.suffix.lower()
     if suffix not in TEXT_SUFFIXES:
         return
     data = path.read_bytes()
     if data.startswith(b"\xef\xbb\xbf"):
         sys.exit(f"{path.relative_to(ROOT)} 带 UTF-8 BOM，请去掉后再打包")
-    if suffix in LF_ONLY_SUFFIXES and b"\r\n" in data:
-        sys.exit(f"{path.relative_to(ROOT)} 使用 CRLF 换行，请改为 LF 后再打包")
 
 
 def files(base):
@@ -71,6 +69,8 @@ def add(tar, source, name, executable=False):
                 add(tar, child, f"{name}/{child.name}", executable)
     else:
         data = source.read_bytes()
+        if source.suffix.lower() in LF_ONLY_SUFFIXES:
+            data = data.replace(b"\r\n", b"\n")
         # 显式设置权限：Windows 上的文件没有可执行位可以继承，cmd/ 脚本必须是 755。
         info.size, info.mode = len(data), 0o755 if executable else 0o644
         tar.addfile(info, io.BytesIO(data))
@@ -119,7 +119,13 @@ def main():
         add(tar, ROOT / "ICON.PNG", "ICON.PNG")
         add(tar, ROOT / "ICON_256.PNG", "ICON_256.PNG")
         add_bytes(tar, "manifest", manifest.encode())
-        add(tar, ROOT / "wizard", "wizard")
+        wizard = ROOT / "wizard"
+        if wizard.is_dir():
+            add(tar, wizard, "wizard")
+        else:
+            info = owned("wizard")
+            info.type, info.mode = tarfile.DIRTYPE, 0o755
+            tar.addfile(info)
 
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(tgz(package))

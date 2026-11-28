@@ -29,7 +29,8 @@ function fixture(t, initial = '45\n5', {
 
 test('day tick keeps the current setting and retries when saving its baseline fails', (t) => {
   const f = fixture(t);
-  const controller = f.start();
+  const events = [];
+  const controller = f.start({ onDiagnostic: (event) => events.push(event) });
   const originalSave = f.configStore.save.bind(f.configStore);
   let fail = true;
   t.mock.method(f.configStore, 'save', (config) => {
@@ -50,6 +51,13 @@ test('day tick keeps the current setting and retries when saving its baseline fa
   const config = f.configStore.load();
   assert.deepEqual(config.baseline, { internal: 45, external: 5 });
   assert.equal(config.disabledSettingId, f.settingsStore.read().id);
+
+  controller.readStatus();
+  controller.refreshSettings();
+  assert.deepEqual(events.map((event) => [event.outcome, event.before, event.after]), [
+    ['error', { internal: 45, external: 5 }, null],
+    ['verified', { internal: 45, external: 5 }, { internal: 0, external: 0 }],
+  ]);
 });
 
 test('day tick only writes zero after persisting the replacement identity', (t) => {

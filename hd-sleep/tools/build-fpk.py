@@ -20,20 +20,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TEXT_SUFFIXES = {'', '.js', '.html', '.css', '.json', '.service', '.socket', '.md'}
-# 无后缀的是脚本和配置（cmd/*、run、manifest、ui/config 等），换行必须是 LF。
+# shell 脚本和配置在包内使用 LF，兼容 Windows 的 CRLF 工作区。
 LF_ONLY_SUFFIXES = {'', '.service', '.socket'}
 
 
 def check_text(path):
-    # Windows 编辑器可能带入 BOM / CRLF，脚本首行会因此执行失败（升级报 INIT_SCRIPT_EXCEPTION）。
+    # 带 BOM 的脚本首行无法执行（升级报 INIT_SCRIPT_EXCEPTION）。
     suffix = path.suffix.lower()
     if suffix not in TEXT_SUFFIXES:
         return
     data = path.read_bytes()
     if data.startswith(b'\xef\xbb\xbf'):
         sys.exit(f'{path.relative_to(ROOT)} 带 UTF-8 BOM，请去掉后再打包')
-    if suffix in LF_ONLY_SUFFIXES and b'\r\n' in data:
-        sys.exit(f'{path.relative_to(ROOT)} 使用 CRLF 换行，请改为 LF 后再打包')
 
 
 def walk(base, prefix=''):
@@ -56,6 +54,8 @@ def add(tar, name, path, mtime, executable=False):
         tar.addfile(info)
         return
     data = path.read_bytes()
+    if path.suffix.lower() in LF_ONLY_SUFFIXES:
+        data = data.replace(b'\r\n', b'\n')
     info.size = len(data)
     info.mode = 0o755 if executable else 0o644
     tar.addfile(info, io.BytesIO(data))

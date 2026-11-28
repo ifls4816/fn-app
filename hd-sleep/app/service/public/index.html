@@ -10,8 +10,9 @@
   </head>
   <body>
     <div class="app">
-      <header class="topbar">
+      <header class="topbar section-head">
         <h1>硬盘休眠</h1>
+        <button id="btn-diagnostics" class="btn" type="button" aria-haspopup="dialog">诊断日志</button>
       </header>
 
       <main>
@@ -62,6 +63,37 @@
         </section>
       </main>
     </div>
+
+    <dialog id="diagnostics" aria-labelledby="diagnostics-heading">
+      <header class="section-head">
+        <h2 id="diagnostics-heading">诊断日志</h2>
+        <form method="dialog">
+          <button class="btn diagnostics-close" type="submit" aria-label="关闭诊断日志">×</button>
+        </form>
+      </header>
+      <div class="diagnostics-controls">
+        <select id="diagnostics-day" aria-label="日志日期">
+          <option value="0">今天</option>
+          <option value="1">昨天</option>
+          <option value="2">2 天前</option>
+          <option value="3">3 天前</option>
+          <option value="4">4 天前</option>
+          <option value="5">5 天前</option>
+          <option value="6">6 天前</option>
+        </select>
+        <div class="diagnostics-actions">
+          <button id="diagnostics-reload" class="btn" type="button">刷新</button>
+          <button id="diagnostics-clear" class="btn" type="button">清除日志</button>
+        </div>
+      </div>
+      <div id="diagnostics-confirm" class="diagnostics-confirm" hidden>
+        <p>清除应用日志，并隐藏此前的硬盘事件？飞牛系统日志会保留。</p>
+        <button id="diagnostics-cancel" class="btn" type="button">取消</button>
+        <button id="diagnostics-delete" class="btn btn-accent" type="button">确认清除</button>
+      </div>
+      <p id="diagnostics-status" class="muted" role="status"></p>
+      <ol id="diagnostics-events" aria-label="按时间排列的日志" tabindex="0"></ol>
+    </dialog>
 
     <template id="weekly-row">
       <div class="week-row">

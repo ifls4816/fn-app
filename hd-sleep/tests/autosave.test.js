@@ -21,15 +21,21 @@ function element() {
     classList: {
       toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
       contains: (name) => classes.has(name),
+      add: (name) => classes.add(name),
+      remove: (name) => classes.delete(name),
     },
     setAttribute() {},
+    focus() {},
+    showModal() { this.open = true; },
     appendChild: (child) => children.push(child),
+    append: (...nodes) => children.push(...nodes),
+    replaceChildren: (...nodes) => children.splice(0, children.length, ...nodes),
     addEventListener: (event, listener) => listeners.set(event, listener),
     fire: (event) => listeners.get(event)(),
   };
 }
 
-function editor(enabled = false) {
+function editor(enabled = false, diagnosticRequest) {
   const elements = new Map();
   const timers = new Map();
   let nextTimer = 0;
@@ -52,13 +58,15 @@ function editor(enabled = false) {
     return root;
   }
   get('weekly-row').content = { firstElementChild: { cloneNode: row } };
+  get('diagnostics-day').value = '0';
   function response(cfg) {
     return { ok: true, json: async () => ({ ok: true, data: { config: cfg, state: 'DISABLED' } }) };
   }
   vm.runInNewContext(source, {
     window: { location: { pathname: '/app/fnhdsleep/' }, addEventListener() {} },
     document: { hidden: false, getElementById: get, createElement: element, addEventListener() {} },
-    fetch(_url, options) {
+    fetch(url, options) {
+      if (url.includes('/api/diagnostics')) return Promise.resolve(diagnosticRequest(url, options.method));
       if (options.method === 'GET') return Promise.resolve(response(config));
       const body = JSON.parse(options.body);
       return new Promise((resolve, reject) => writes.push({
@@ -82,6 +90,30 @@ function editor(enabled = false) {
   }
   return { get, writes, runSaveTimer };
 }
+
+test('opening diagnostics fetches the selected day and clearing asks for confirmation', async () => {
+  const requests = [];
+  const { get } = editor(false, (url, method) => {
+    requests.push([url, method]);
+    return { ok: true, json: async () => ({ data: { date: '2026-11-28', events: [
+      { kind: 'disk', action: 'DiskSpindown', disk: 'sdd', time: '2026-11-28 12:06:14' },
+    ] } }) };
+  });
+  await settle();
+  assert.deepEqual(requests, []);
+  get('btn-diagnostics').fire('click');
+  await settle();
+  assert.equal(get('diagnostics').open, true);
+  assert.match(get('diagnostics-events').children[0].children[1].children[0].textContent, /sdd 进入休眠/);
+
+  get('diagnostics-clear').fire('click');
+  assert.equal(get('diagnostics-confirm').hidden, false);
+  assert.equal(requests.length, 1);
+  get('diagnostics-delete').fire('click');
+  await settle();
+  assert.deepEqual(requests.map(([, method]) => method), ['GET', 'DELETE', 'GET']);
+  assert.match(get('diagnostics-status').textContent, /已清除日志/);
+});
 
 test('a weekday edit turns off an in-flight enable and only a new click activates the latest times', async () => {
   const { get, writes } = editor();

@@ -1,5 +1,5 @@
 appname=fnhdsleep
-version=0.3.1
+version=0.3.3
 display_name=硬盘休眠
 desc=按飞牛设置中的硬盘休眠时长，在指定时间窗内自动开启/关闭硬盘休眠。
 source=thirdparty
@@ -15,4 +15,4 @@ micro_app=true
 ctl_stop=true
 checkport=false
 disable_authorization_path=true
-changelog=降低资源占用：Bun 以低内存模式运行，打开页面的请求更少，启用/停用计划时减少系统服务重载。
+changelog=优化诊断日志弹窗，操作按钮右对齐，长日志列表独立滚动。

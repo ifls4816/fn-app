@@ -18,6 +18,7 @@ class Controller {
     this.manualOverride = false;
     this.lastPhase = options.lastPhase ?? null;
     this.onScheduleChange = options.onScheduleChange;
+    this.onDiagnostic = options.onDiagnostic;
     this.version = options.version || 'unknown';
     this.runtime = options.runtime || 'bun';
     this.runtimeVersion = options.runtimeVersion || '';
@@ -94,6 +95,7 @@ class Controller {
     });
     this.current = result.after;
     this._setState(phase, null);
+    return result;
   }
 
   tick(reason = 'manual-apply') {
@@ -102,6 +104,10 @@ class Controller {
   }
 
   _reconcile(reason, { refreshOnly = false, updateBaseline = true } = {}) {
+    let before;
+    let phase;
+    let target;
+    let write;
     try {
       const now = new Date();
       const current = this._readSettings();
@@ -109,13 +115,14 @@ class Controller {
         const { code, message, details } = this.currentError;
         throw new SettingsError(code, message, details);
       }
+      before = current;
 
       const hasValue = current.internal !== 0 || current.external !== 0;
       const ours = isOwnedZero(this.config, current);
       if (updateBaseline && hasValue) this._setBaseline(current);
 
       if (!this.config.enabled) {
-        if (!refreshOnly) this.restore('disable', current);
+        if (!refreshOnly) write = this.restore('disable', current);
         this._clearError();
         this.manualOverride = false;
         this.lastPhase = null;
@@ -129,10 +136,10 @@ class Controller {
         return;
       }
 
-      const phase = phaseAt(now, this.config);
+      phase = phaseAt(now, this.config);
       if (phase === 'UNMANAGED') {
         if (!refreshOnly) {
-          this.restore('window-end', current);
+          write = this.restore('window-end', current);
           this.lastPhase = phase;
         }
         this.manualOverride = false;
@@ -174,7 +181,7 @@ class Controller {
         return;
       }
 
-      const target =
+      target =
         phase === 'NIGHT'
           ? { internal: this.baseline.internal, external: this.baseline.external }
           : { internal: 0, external: 0 };
@@ -182,7 +189,7 @@ class Controller {
       if (refreshOnly) {
         this._setState(hasValue ? 'NIGHT' : 'DAY', null);
       } else {
-        this._applyTarget(target, phase, reason);
+        write = this._applyTarget(target, phase, reason);
         this.lastPhase = phase;
       }
       this._clearError();
@@ -190,6 +197,21 @@ class Controller {
     } catch (error) {
       this._setError(error);
       if (reason === 'refresh') throw error;
+    } finally {
+      if (!refreshOnly && this.onDiagnostic) {
+        const failed = this.state === 'ERROR';
+        this.onDiagnostic({
+          reason,
+          phase,
+          state: this.state,
+          outcome: failed ? 'error' : write?.changed ? 'verified' : target ? 'unchanged' : 'skipped',
+          before: settingValues(before),
+          target,
+          after: failed ? null : settingValues(this.current),
+          detail: this.notice?.slice(0, 256),
+          errorCode: failed ? this.lastError.code : undefined,
+        });
+      }
     }
   }
 
@@ -288,6 +310,10 @@ class Controller {
     this.current = result.after;
     return result;
   }
+}
+
+function settingValues(setting) {
+  return setting ? { internal: setting.internal, external: setting.external } : null;
 }
 
 function publicConfig(config) {
